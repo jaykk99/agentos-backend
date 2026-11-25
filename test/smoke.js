@@ -9,6 +9,9 @@ const assert = require('assert');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
+// Ports are overridable: the defaults collide with the live browserbro
+// service on 3101, so SMOKE_BASE_PORT lets the suite run alongside it.
+const BASE_PORT = Number(process.env.SMOKE_BASE_PORT) || 3101;
 let failures = 0;
 let passes = 0;
 
@@ -71,7 +74,7 @@ function stopServer(child) {
 
 async function main() {
     console.log('== server A: default keyless config ==');
-    const A = 3101;
+    const A = BASE_PORT;
     const srvA = await startServer(A);
 
     let r = await req(A, 'GET', '/api/health');
@@ -155,7 +158,7 @@ async function main() {
     await stopServer(srvA);
 
     console.log('== server B: ADMIN_KEY gating ==');
-    const B = 3102;
+    const B = BASE_PORT + 1;
     const srvB = await startServer(B, { ADMIN_KEY: 'test-admin-key' });
     r = await req(B, 'GET', '/api/v1/agents');
     check('GET /agents no key -> 403 when ADMIN_KEY set', r.status === 403 && errorShape(r), `got ${r.status}`);
@@ -170,7 +173,7 @@ async function main() {
     await stopServer(srvB);
 
     console.log('== server C: auth rate limiting ==');
-    const C = 3103;
+    const C = BASE_PORT + 2;
     const srvC = await startServer(C, { AUTH_RATE_MAX: '3', AUTH_RATE_WINDOW_MS: '60000' });
     const statuses = [];
     for (let i = 0; i < 5; i++) {
@@ -184,7 +187,7 @@ async function main() {
     await stopServer(srvC);
 
     console.log('== server D: key expiry ==');
-    const D = 3104;
+    const D = BASE_PORT + 3;
     const srvD = await startServer(D, { AGENT_KEY_TTL_DAYS: '0' });
     r = await req(D, 'POST', '/api/v1/agents/signup', { body: { handle: 'short-lived' } });
     const shortKey = r.json.agent.apiKey;
@@ -194,7 +197,7 @@ async function main() {
     await stopServer(srvD);
 
     console.log('== server E: sessions lifecycle + SSRF hardening ==');
-    const E = 3105;
+    const E = BASE_PORT + 4;
     const srvE = await startServer(E, { MAX_SESSIONS: '2' });
 
     r = await req(E, 'POST', '/api/v1/agents/signup', { body: { handle: 'sess-agent' } });
